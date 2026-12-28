@@ -1,6 +1,5 @@
 package kr.rootuser.apache.tika.server.wconfig.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -12,8 +11,11 @@ import kr.rootuser.apache.tika.server.wconfig.logic.impl.TikaServerException;
 @RestController
 public class ParserService extends AbstractService {
 
-	@Autowired
-	PdfParser parser;
+	private final PdfParser parser;
+
+	public ParserService(PdfParser parser) {
+		this.parser = parser;
+	}
 
 	@GetMapping("/tika/pdf")
 	public ResponseEntity<String> getTextFromPdf(@RequestParam("file") String filePath,

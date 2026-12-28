@@ -39,8 +39,20 @@ public class OcrParserFactory {
 	}
 
 	public Parser create(String language, Path tessdata) throws TikaServerException {
+		return create(language, tessdata, null);
+	}
+
+	/** Treats the page as one block of text, for pages where automatic segmentation finds nothing. */
+	public Parser createSingleBlock(String language, Path tessdata) throws TikaServerException {
+		return create(language, tessdata, "6");
+	}
+
+	private Parser create(String language, Path tessdata, String pageSegMode) throws TikaServerException {
 		try {
 			TesseractOCRConfig config = newConfig();
+			if (pageSegMode != null) {
+				config.setPageSegMode(pageSegMode);
+			}
 			config.setLanguage(language);
 			config.setTessdataPath(tessdata.toString());
 			config.setMaxFileSizeToOcr(Integer.MAX_VALUE);

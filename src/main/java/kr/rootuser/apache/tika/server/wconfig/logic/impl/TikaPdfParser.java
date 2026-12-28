@@ -5,6 +5,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Set;
 
 import org.apache.tika.exception.TikaException;
@@ -19,6 +20,7 @@ import org.apache.tika.parser.pdf.OcrConfig;
 import org.apache.tika.parser.pdf.PDFParser;
 import org.apache.tika.parser.pdf.PDFParserConfig;
 import org.apache.tika.sax.BodyContentHandler;
+import org.apache.tika.sax.ContentHandlerDecorator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -99,7 +101,8 @@ public class TikaPdfParser implements PdfParser {
 			LOG.error("Tesseract is not executable : {}", filePath);
 			throw new TikaServerException(TikaServerException.ErrorType.OCR_EXECUTION, ParserConstants.FAIL_PARSE);
 		}
-		RecordingParser ocrParser = new RecordingParser(ocrFactory.create(language, tessdata));
+		RecordingParser ocrParser = new RecordingParser(ocrFactory.create(language, tessdata),
+				ocrFactory.createSingleBlock(language, tessdata));
 
 		PDFParserConfig pdfConfig = new PDFParserConfig();
 		pdfConfig.setOcr(ocrStrategy(OcrConfig.Strategy.OCR_ONLY));
@@ -137,22 +140,60 @@ public class TikaPdfParser implements PdfParser {
 		return new TikaServerException(type, ParserConstants.FAIL_PARSE, cause);
 	}
 
+	/** Passes events through and remembers whether any visible text was written. */
+	private static final class TextDetector extends ContentHandlerDecorator {
+
+		private boolean found;
+
+		private TextDetector(ContentHandler handler) {
+			super(handler);
+		}
+
+		@Override
+		public void characters(char[] ch, int start, int length) throws SAXException {
+			for (int i = start; !found && i < start + length; i++) {
+				found = !Character.isWhitespace(ch[i]);
+			}
+			super.characters(ch, start, length);
+		}
+	}
+
 	/** Per-request wrapper that remembers whether OCR ran and whether it failed. */
 	private static final class RecordingParser implements Parser {
 
 		private static final long serialVersionUID = 1L;
 
 		private final Parser delegate;
+		private final Parser fallback;
 		private volatile boolean invoked;
 		private volatile boolean failed;
 
-		private RecordingParser(Parser delegate) {
+		private RecordingParser(Parser delegate, Parser fallback) {
 			this.delegate = delegate;
+			this.fallback = fallback;
 		}
 
+		/**
+		 * The PDF parser picks an engine by the rendered image type, which the OCR engine may not declare
+		 * under that name. This wrapper only ever receives rendered pages, so it always covers them.
+		 */
 		@Override
 		public Set<MediaType> getSupportedTypes(ParseContext context) {
-			return delegate.getSupportedTypes(context);
+			Set<MediaType> declared = delegate.getSupportedTypes(context);
+			if (!declared.contains(MediaType.image("png")) && !declared.contains(MediaType.image("ocr-png"))) {
+				LOG.error("OCR parser {} does not declare PNG support : {}", delegate.getClass().getName(), declared);
+			}
+			Set<MediaType> types = new HashSet<>(declared);
+			for (String subtype : new String[] { "png", "jpeg", "tiff" }) {
+				types.add(MediaType.image(subtype));
+				types.add(MediaType.image("ocr-" + subtype));
+			}
+			for (MediaType type : declared) {
+				if ("image".equals(type.getType()) && type.getSubtype().startsWith("ocr-")) {
+					types.add(MediaType.image(type.getSubtype().substring("ocr-".length())));
+				}
+			}
+			return types;
 		}
 
 		@Override
@@ -160,7 +201,16 @@ public class TikaPdfParser implements PdfParser {
 				throws IOException, SAXException, TikaException {
 			invoked = true;
 			try {
-				delegate.parse(stream, handler, metadata, context);
+				// spool the page image first so that it can be read a second time
+				Path image = stream.getPath();
+				TextDetector detector = new TextDetector(handler);
+				delegate.parse(stream, detector, metadata, context);
+				if (!detector.found) {
+					LOG.warn("OCR returned no text, retrying the page as a single block");
+					try (TikaInputStream again = TikaInputStream.get(image)) {
+						fallback.parse(again, handler, metadata, context);
+					}
+				}
 			} catch (IOException | SAXException | TikaException | RuntimeException e) {
 				failed = true;
 				throw e;

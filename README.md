@@ -51,5 +51,5 @@ Tesseract가 없어도 서버 기동과 일반 PDF 추출은 동작합니다.
 
 배포가 허용된 NanumGothic(SIL OFL) 글꼴을 `src/test/resources/fonts/NanumGothic-Regular.ttf`에 라이선스 파일과 함께 두면 테스트 PDF와 OCR 이미지가 이 글꼴을 사용합니다. 파일이 없으면 일반 PDF 테스트는 글꼴을 내장하지 않고, OCR 테스트는 시스템 한글 글꼴을 사용합니다.
 
-OCR 테스트에는 Tesseract, `eng`/`kor` 데이터, 한글 글꼴이 필요합니다. 데이터 경로가 기본값과 다르면 `-Dtest.tessdata=/실제/경로/tessdata`를 추가합니다.
+OCR 테스트에는 Tesseract, `eng`/`kor` 데이터, 한글 글꼴이 필요합니다. 테스트 데이터 경로는 `pom.xml`에 등록된 일반적인 설치 위치에서 자동으로 선택합니다. 그 외의 위치라면 `-Dtest.tessdata=/실제/경로/tessdata`를 추가합니다.
  

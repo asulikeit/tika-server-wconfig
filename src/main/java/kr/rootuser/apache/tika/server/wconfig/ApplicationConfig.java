@@ -8,14 +8,15 @@ import org.springframework.core.env.Environment;
 @PropertySource({"classpath:user.properties"})
 public class ApplicationConfig {
 	
-	private final Environment env;
+	/** Resolved once per context; may be null or blank, which is rejected when OCR is requested. */
+	private final String tessdata;
 
 	public ApplicationConfig(Environment env) {
-		this.env = env;
+		this.tessdata = env.getProperty("parse.config.tessdata");
 	}
 
 	public String getTessdata() {
-		return env.getProperty("parse.config.tessdata");
+		return tessdata;
 	}
 	
 }

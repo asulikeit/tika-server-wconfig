@@ -17,6 +17,8 @@
 		<tika.version>4.3.0</tika.version>
 		<jbig2-imageio.version>3.0.4</jbig2-imageio.version>
 		<jai-imageio-jpeg2000.version>1.4.0</jai-imageio-jpeg2000.version>
+		<!-- source of the OCR test data; the tessdata-* profiles adjust it, -Dtest.tessdata overrides -->
+		<test.tessdata>/usr/share/tesseract-ocr/tessdata</test.tessdata>
 	</properties>
 
 	<dependencies>
@@ -81,6 +83,9 @@
 						<artifactId>maven-failsafe-plugin</artifactId>
 						<configuration>
 							<failIfNoTests>true</failIfNoTests>
+							<systemPropertyVariables>
+								<test.tessdata>${test.tessdata}</test.tessdata>
+							</systemPropertyVariables>
 						</configuration>
 						<executions>
 							<execution>
@@ -93,6 +98,51 @@
 					</plugin>
 				</plugins>
 			</build>
+		</profile>
+		<!-- installed tessdata locations; when several exist, the later profile wins -->
+		<profile>
+			<id>tessdata-4</id>
+			<activation>
+				<file>
+					<exists>/usr/share/tesseract-ocr/4.00/tessdata/eng.traineddata</exists>
+				</file>
+			</activation>
+			<properties>
+				<test.tessdata>/usr/share/tesseract-ocr/4.00/tessdata</test.tessdata>
+			</properties>
+		</profile>
+		<profile>
+			<id>tessdata-share</id>
+			<activation>
+				<file>
+					<exists>/usr/share/tessdata/eng.traineddata</exists>
+				</file>
+			</activation>
+			<properties>
+				<test.tessdata>/usr/share/tessdata</test.tessdata>
+			</properties>
+		</profile>
+		<profile>
+			<id>tessdata-5</id>
+			<activation>
+				<file>
+					<exists>/usr/share/tesseract-ocr/5/tessdata/eng.traineddata</exists>
+				</file>
+			</activation>
+			<properties>
+				<test.tessdata>/usr/share/tesseract-ocr/5/tessdata</test.tessdata>
+			</properties>
+		</profile>
+		<profile>
+			<id>tessdata-default</id>
+			<activation>
+				<file>
+					<exists>/usr/share/tesseract-ocr/tessdata/eng.traineddata</exists>
+				</file>
+			</activation>
+			<properties>
+				<test.tessdata>/usr/share/tesseract-ocr/tessdata</test.tessdata>
+			</properties>
 		</profile>
 	</profiles>
 </project>

@@ -1,21 +1,22 @@
 package kr.rootuser.apache.tika.server.wconfig;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.env.Environment;
 
 @Configuration
-@ComponentScan(basePackages = { "kr.rootuser.apache.tika.server.wconfig.*" })
 @PropertySource({"classpath:user.properties"})
 public class ApplicationConfig {
 	
-	@Autowired
-	private Environment env;
+	/** Resolved once per context; may be null or blank, which is rejected when OCR is requested. */
+	private final String tessdata;
+
+	public ApplicationConfig(Environment env) {
+		this.tessdata = env.getProperty("parse.config.tessdata");
+	}
 
 	public String getTessdata() {
-		return env.getProperty("parse.config.tessdata");
+		return tessdata;
 	}
 	
 }
